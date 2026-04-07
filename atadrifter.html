@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据流浪者 | DataDrifter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+SC:wght@300;400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style type="text/css">
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-pink: #ff00ff;
+            --neon-yellow: #ffff00;
+            --neon-purple: #bf00ff;
+            --neon-green: #39ff14;
+            --neon-orange: #ff6600;
+            --dark-bg: #0a0a0f;
+            --card-bg: rgba(20, 20, 30, 0.9);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: var(--dark-bg);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* 扫描线效果 */
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to bottom, rgba(255,255,255,0) 50%, rgba(0,0,0,0.3) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.5;
+        }
+
+        /* 霓虹文字 */
+        .neon-text {
+            font-family: 'Orbitron', monospace;
+            color: var(--neon-cyan);
+            text-shadow: 0 0 10px var(--neon-cyan);
+        }
+
+        .neon-text-pink {
+            color: var(--neon-pink);
+            text-shadow: 0 0 10px var(--neon-pink);
+        }
+
+        /* 卡片样式 - 模仿App */
+        .cyber-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            border: 1px solid rgba(0, 243, 255, 0.2);
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .cyber-card-pink {
+            border-color: rgba(255, 0, 255, 0.2);
+            box-shadow: 0 0 20px rgba(255, 0, 255, 0.1);
+        }
+
+        /* 主统计卡片 */
+        .main-stats {
+            background: linear-gradient(135deg, rgba(0,243,255,0.1) 0%, rgba(255,0,255,0.1) 100%);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+        }
+
+        /* 底部导航 */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(10, 10, 15, 0.95);
+            border-top: 1px solid rgba(0, 243, 255, 0.2);
+            backdrop-filter: blur(20px);
+            z-index: 100;
+        }
+
+        .nav-item {
+            color: #666;
+            transition: all 0.3s;
+        }
+
+        .nav-item.active {
+            color: var(--neon-cyan);
+            text-shadow: 0 0 10px var(--neon-cyan);
+        }
+
+        .nav-item:hover {
+            color: var(--neon-cyan);
+        }
+
+        /* AI按钮 - 悬浮 */
+        .ai-float-btn {
+            position: fixed;
+            bottom: 80px;
+            right: 20px;
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, var(--neon-pink), var(--neon-purple));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 30px rgba(255, 0, 255, 0.5);
+            cursor: pointer;
+            transition: all 0.3s;
+            z-index: 99;
+            font-family: 'Orbitron', monospace;
+            font-weight: bold;
+            font-size: 12px;
+        }
+
+        .ai-float-btn:hover {
+            transform: scale(1.1) rotate(10deg);
+            box-shadow: 0 0 50px rgba(255, 0, 255, 0.8);
+        }
+
+        /* 输入框样式 */
+        .cyber-input {
+            background: rgba(0, 243, 255, 0.05);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            color: #fff;
+            font-family: 'Noto Sans SC', sans-serif;
+            resize: none;
+        }
+
+        .cyber-input:focus {
+            outline: none;
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.3);
+        }
+
+        /* 分类标签 */
+        .category-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            border: 1px solid;
+        }
+
+        .cat-food { background: rgba(255, 0, 255, 0.15); border-color: var(--neon-pink); color: var(--neon-pink); }
+        .cat-transport { background: rgba(0, 243, 255, 0.15); border-color: var(--neon-cyan); color: var(--neon-cyan); }
+        .cat-shopping { background: rgba(255, 255, 0, 0.15); border-color: var(--neon-yellow); color: var(--neon-yellow); }
+        .cat-entertainment { background: rgba(191, 0, 255, 0.15); border-color: var(--neon-purple); color: var(--neon-purple); }
+        .cat-housing { background: rgba(255, 102, 0, 0.15); border-color: var(--neon-orange); color: var(--neon-orange); }
+        .cat-medical { background: rgba(255, 0, 0, 0.15); border-color: #ff4444; color: #ff4444; }
+        .cat-education { background: rgba(0, 255, 136, 0.15); border-color: #00ff88; color: #00ff88; }
+        .cat-other { background: rgba(128, 128, 128, 0.15); border-color: #888; color: #888; }
+
+        /* 折叠列表 */
+        .fold-header {
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .fold-header:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .fold-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .fold-content.open {
+            max-height: 500px;
+        }
+
+        .fold-arrow {
+            transition: transform 0.3s;
+        }
+
+        .fold-arrow.open {
+            transform: rotate(180deg);
+        }
+
+        /* 页面切换 */
+        .page {
+            display: none;
+            padding-bottom: 100px;
+        }
+
+        .page.active {
+            display: block;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 模态框 */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        /* 加载动画 */
+        .loader {
+            width: 24px;
+            height: 24px;
+            border: 3px solid var(--neon-cyan);
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* 滚动条 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--neon-cyan); border-radius: 3px; }
+
+        /* 图表容器 */
+        .chart-box {
+            height: 200px;
+            position: relative;
+        }
+
+        /* 金额颜色 */
+        .amount-expense { color: var(--neon-pink); }
+        .amount-income { color: var(--neon-green); }
+        .amount-balance { color: var(--neon-cyan); }
+
+        /* 快捷功能按钮 */
+        .quick-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            transition: all 0.3s;
+        }
+
+        .quick-btn:hover {
+            background: rgba(0, 243, 255, 0.1);
+            border-color: var(--neon-cyan);
+            transform: translateY(-2px);
+        }
+
+        /* 收入支出切换 */
+        .type-switch {
+            display: flex;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 8px;
+            padding: 4px;
+        }
+
+        .type-btn {
+            flex: 1;
+            padding: 8px 16px;
+            border-radius: 6px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        .type-btn.active {
+            background: var(--neon-cyan);
+            color: #000;
+            font-weight: bold;
+        }
+
+        .type-btn.income.active {
+            background: var(--neon-green);
+        }
+    </style>
+</head>
+<body>
+    <div class="scanlines"></div>
+
+    <!-- 首页 -->
+    <div id="page-home" class="page active max-w-md mx-auto p-4">
+        <!-- 头部 -->
+        <div class="flex justify-between items-center mb-6">
+            <div>
+                <h1 class="text-2xl font-bold neon-text">DATA DRIFTER</h1>
+                <p class="text-xs text-gray-500 mt-1">数据流浪者 // 默认账本</p>
+            </div>
+            <button onclick="toggleSettings()" class="w-10 h-10 rounded-full bg-cyan-500/20 flex items-center justify-center text-cyan-400">
+                <i class="fas fa-cog"></i>
+            </button>
+        </div>
+
+        <!-- 主统计卡片 -->
+        <div class="cyber-card main-stats p-6 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <span class="text-sm text-gray-400"><i class="fas fa-circle text-cyan-400 text-xs mr-2"></i>本月支出</span>
+                <button onclick="refreshData()" class="text-cyan-400 text-sm"><i class="fas fa-sync-alt"></i></button>
+            </div>
+            <div class="text-4xl font-bold mb-6 neon-text" id="monthExpense">¥0.00</div>
+            
+            <div class="grid grid-cols-2 gap-4 pt-4 border-t border-cyan-500/20">
+                <div>
+                    <div class="text-xs text-gray-400 mb-1">收入</div>
+                    <div class="text-lg font-mono amount-income" id="monthIncome">¥0.00</div>
+                </div>
+                <div>
+                    <div class="text-xs text-gray-400 mb-1">结余</div>
+                    <div class="text-lg font-mono amount-balance" id="monthBalance">¥0.00</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 快捷功能 -->
+        <div class="grid grid-cols-4 gap-3 mb-6">
+            <button onclick="showPage('bills')" class="quick-btn p-4 flex flex-col items-center gap-2">
+                <i class="fas fa-list text-cyan-400 text-xl"></i>
+                <span class="text-xs">账单</span>
+            </button>
+            <button class="quick-btn p-4 flex flex-col items-center gap-2">
+                <i class="fas fa-users text-pink-400 text-xl"></i>
+                <span class="text-xs">成员</span>
+            </button>
+            <button onclick="toggleSettings()" class="quick-btn p-4 flex flex-col items-center gap-2">
+                <i class="fas fa-wallet text-yellow-400 text-xl"></i>
+                <span class="text-xs">预算</span>
+            </button>
+            <button onclick="exportData()" class="quick-btn p-4 flex flex-col items-center gap-2">
+                <i class="fas fa-download text-purple-400 text-xl"></i>
+                <span class="text-xs">导出</span>
+            </button>
+        </div>
+
+        <!-- 预算进度 -->
+        <div class="cyber-card p-4 mb-6">
+            <div class="flex justify-between items-center mb-3">
+                <span class="text-sm text-gray-400">剩余预算</span>
+                <span class="text-cyan-400 text-sm" id="currentMonth">04月</span>
+            </div>
+            <div class="text-2xl font-bold mb-2" id="budgetRemain">点击设置</div>
+            <div class="w-full bg-gray-800 rounded-full h-2">
+                <div class="bg-gradient-to-r from-cyan-400 to-pink-500 h-2 rounded-full transition-all" id="budgetBar" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- 月账单（折叠式） -->
+        <div class="cyber-card p-4">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold"><i class="fas fa-receipt text-cyan-400 mr-2"></i>月账单</h3>
+                <button onclick="showPage('bills')" class="text-xs text-gray-400">更多 <i class="fas fa-chevron-right"></i></button>
+            </div>
+            <div id="foldedBills" class="space-y-2">
+                <!-- 动态生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 账单页 -->
+    <div id="page-bills" class="page max-w-md mx-auto p-4">
+        <div class="flex items-center gap-4 mb-6">
+            <button onclick="showPage('home')" class="w-10 h-10 rounded-full bg-cyan-500/20 flex items-center justify-center">
+                <i class="fas fa-arrow-left text-cyan-400"></i>
+            </button>
+            <h1 class="text-xl font-bold neon-text">全部账单</h1>
+        </div>
+
+        <!-- 筛选 -->
+        <div class="flex gap-2 mb-4 overflow-x-auto pb-2">
+            <button onclick="filterBills('all')" class="px-4 py-2 rounded-full bg-cyan-500/20 text-cyan-400 text-sm whitespace-nowrap active">全部</button>
+            <button onclick="filterBills('expense')" class="px-4 py-2 rounded-full bg-pink-500/20 text-pink-400 text-sm whitespace-nowrap">支出</button>
+            <button onclick="filterBills('income')" class="px-4 py-2 rounded-full bg-green-500/20 text-green-400 text-sm whitespace-nowrap">收入</button>
+        </div>
+
+        <div id="allBills" class="space-y-3">
+            <!-- 动态生成 -->
+        </div>
+    </div>
+
+    <!-- AI记账页 -->
+    <div id="page-ai" class="page max-w-md mx-auto p-4">
+        <div class="flex items-center gap-4 mb-6">
+            <button onclick="showPage('home')" class="w-10 h-10 rounded-full bg-pink-500/20 flex items-center justify-center">
+                <i class="fas fa-arrow-left text-pink-400"></i>
+            </button>
+            <h1 class="text-xl font-bold neon-text-pink">AI 神经记账</h1>
+        </div>
+
+        <!-- 收入支出切换 -->
+        <div class="type-switch mb-4">
+            <div class="type-btn active" onclick="setRecordType('expense', this)">支出</div>
+            <div class="type-btn income" onclick="setRecordType('income', this)">收入</div>
+        </div>
+
+        <div class="cyber-card cyber-card-pink p-4 mb-4">
+            <textarea 
+                id="aiInput" 
+                class="cyber-input w-full p-4 rounded-lg h-40 text-base"
+                placeholder="描述你的消费或收入...&#10;例如：中午吃牛肉面15块，地铁4块，买水果20&#10;&#10;按回车直接记账，Shift+回车换行"
+            ></textarea>
+            <div class="flex justify-between items-center mt-3 text-xs text-gray-500">
+                <span><i class="fas fa-info-circle mr-1"></i>AI自动识别分类和金额</span>
+                <span id="inputHint">↵ 记账 | Shift+↵ 换行</span>
+            </div>
+        </div>
+
+        <button onclick="aiRecord()" id="aiRecordBtn" class="w-full py-4 rounded-lg bg-gradient-to-r from-pink-500 to-purple-600 text-white font-bold text-lg shadow-lg shadow-pink-500/30 active:scale-95 transition-transform">
+            <span id="aiBtnText"><i class="fas fa-brain mr-2"></i>启动AI解析</span>
+        </button>
+
+        <!-- 手动输入 -->
+        <div class="mt-6">
+            <div class="flex items-center gap-4 mb-4">
+                <div class="h-px flex-1 bg-gray-800"></div>
+                <span class="text-xs text-gray-500">手动输入</span>
+                <div class="h-px flex-1 bg-gray-800"></div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <input type="text" id="manualDesc" class="cyber-input p-3 rounded-lg" placeholder="描述">
+                <input type="number" id="manualAmount" class="cyber-input p-3 rounded-lg" placeholder="金额">
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <select id="manualCategory" class="cyber-input p-3 rounded-lg">
+                    <option value="food">餐饮美食</option>
+                    <option value="transport">交通出行</option>
+                    <option value="shopping">购物消费</option>
+                    <option value="entertainment">休闲娱乐</option>
+                    <option value="housing">居住物业</option>
+                    <option value="medical">医疗健康</option>
+                    <option value="education">学习教育</option>
+                    <option value="fruit">水果零食</option>
+                    <option value="other">其他支出</option>
+                </select>
+                <select id="manualType" class="cyber-input p-3 rounded-lg">
+                    <option value="expense">支出</option>
+                    <option value="income">收入</option>
+                </select>
+            </div>
+            <button onclick="manualAdd()" class="w-full py-3 rounded-lg border border-cyan-500/50 text-cyan-400 hover:bg-cyan-500/10 transition-colors">
+                <i class="fas fa-plus mr-2"></i>添加记录
+            </button>
+        </div>
+    </div>
+
+    <!-- 统计页 -->
+    <div id="page-stats" class="page max-w-md mx-auto p-4">
+        <div class="flex items-center gap-4 mb-6">
+            <button onclick="showPage('home')" class="w-10 h-10 rounded-full bg-cyan-500/20 flex items-center justify-center">
+                <i class="fas fa-arrow-left text-cyan-400"></i>
+            </button>
+            <h1 class="text-xl font-bold neon-text">统计分析</h1>
+        </div>
+
+        <div class="cyber-card p-4 mb-4">
+            <h3 class="text-sm text-gray-400 mb-4">支出分布</h3>
+            <div class="chart-box">
+                <canvas id="expenseChart"></canvas>
+            </div>
+        </div>
+
+        <div class="cyber-card p-4">
+            <h3 class="text-sm text-gray-400 mb-4">分类排行</h3>
+            <div id="rankList" class="space-y-3">
+                <!-- 动态生成 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 我的页面 -->
+    <div id="page-me" class="page max-w-md mx-auto p-4">
+        <div class="flex items-center gap-4 mb-6">
+            <button onclick="showPage('home')" class="w-10 h-10 rounded-full bg-cyan-500/20 flex items-center justify-center">
+                <i class="fas fa-arrow-left text-cyan-400"></i>
+            </button>
+            <h1 class="text-xl font-bold neon-text">设置</h1>
+        </div>
+
+        <div class="cyber-card p-4 mb-4">
+            <h3 class="font-bold mb-4">API设置</h3>
+            <select id="apiProvider" onchange="updateHint()" class="cyber-input w-full p-3 rounded-lg mb-3">
+                <option value="siliconflow">SiliconFlow (推荐)</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="zhipu">智谱AI</option>
+            </select>
+            <input type="password" id="apiKey" class="cyber-input w-full p-3 rounded-lg mb-2" placeholder="API Key">
+            <p id="apiHint" class="text-xs text-gray-500">siliconflow.cn 免费2000万Token</p>
+        </div>
+
+        <div class="cyber-card p-4 mb-4">
+            <h3 class="font-bold mb-4">预算设置</h3>
+            <input type="number" id="monthBudget" class="cyber-input w-full p-3 rounded-lg mb-3" placeholder="月度预算" value="2000">
+            <button onclick="saveSettings()" class="w-full py-3 rounded-lg bg-cyan-500/20 text-cyan-400 border border-cyan-500/50">
+                保存设置
+            </button>
+        </div>
+
+        <button onclick="clearAll()" class="w-full py-3 rounded-lg bg-red-500/20 text-red-400 border border-red-500/50">
+            <i class="fas fa-trash mr-2"></i>清空所有数据
+        </button>
+    </div>
+
+    <!-- AI悬浮按钮 -->
+    <div class="ai-float-btn" onclick="showPage('ai')">
+        <i class="fas fa-robot text-xl"></i>
+    </div>
+
+    <!-- 底部导航 -->
+    <div class="bottom-nav">
+        <div class="max-w-md mx-auto flex justify-around p-4">
+            <button onclick="showPage('home')" class="nav-item active flex flex-col items-center gap-1" data-page="home">
+                <i class="fas fa-home text-xl"></i>
+                <span class="text-xs">首页</span>
+            </button>
+            <button onclick="showPage('stats')" class="nav-item flex flex-col items-center gap-1" data-page="stats">
+                <i class="fas fa-chart-pie text-xl"></i>
+                <span class="text-xs">统计</span>
+            </button>
+            <button onclick="showPage('bills')" class="nav-item flex flex-col items-center gap-1" data-page="bills">
+                <i class="fas fa-list-alt text-xl"></i>
+                <span class="text-xs">账单</span>
+            </button>
+            <button onclick="showPage('me')" class="nav-item flex flex-col items-center gap-1" data-page="me">
+                <i class="fas fa-user text-xl"></i>
+                <span class="text-xs">我的</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Toast提示 -->
+    <div id="toast" class="fixed top-20 left-1/2 transform -translate-x-1/2 bg-black/90 border border-cyan-500 text-cyan-400 px-6 py-3 rounded-lg shadow-lg shadow-cyan-500/20 transition-all duration-300 opacity-0 pointer-events-none z-50 font-mono">
+        Message
+    </div>
+
+    <script type="text/javascript">
+        // 数据存储
+        let records = JSON.parse(localStorage.getItem('drifter_records')) || [];
+        let settings = JSON.parse(localStorage.getItem('drifter_settings')) || {
+            apiProvider: 'siliconflow',
+            apiKey: '',
+            monthBudget: 2000
+        };
+        let currentRecordType = 'expense';
+        let chartInstance = null;
+
+        // 分类配置
+        const categories = {
+            food: { name: '餐饮美食', icon: 'fa-utensils', color: '#ff00ff' },
+            transport: { name: '交通出行', icon: 'fa-bus', color: '#00f3ff' },
+            shopping: { name: '购物消费', icon: 'fa-shopping-bag', color: '#ffff00' },
+            entertainment: { name: '休闲娱乐', icon: 'fa-gamepad', color: '#bf00ff' },
+            housing: { name: '居住物业', icon: 'fa-home', color: '#ff6600' },
+            medical: { name: '医疗健康', icon: 'fa-medkit', color: '#ff4444' },
+            education: { name: '学习教育', icon: 'fa-graduation-cap', color: '#00ff88' },
+            fruit: { name: '水果零食', icon: 'fa-apple-alt', color: '#ff6b6b' },
+            other: { name: '其他支出', icon: 'fa-ellipsis-h', color: '#888888' },
+            salary: { name: '工资收入', icon: 'fa-money-bill-wave', color: '#39ff14' },
+            bonus: { name: '奖金补贴', icon: 'fa-gift', color: '#39ff14' },
+            investment: { name: '投资理财', icon: 'fa-chart-line', color: '#39ff14' },
+            other_income: { name: '其他收入', icon: 'fa-plus-circle', color: '#39ff14' }
+        };
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            loadSettings();
+            updateUI();
+            initChart();
+            setupKeyboard();
+        });
+
+        // 键盘设置 - 回车记账，Shift+回车换行
+        function setupKeyboard() {
+            const aiInput = document.getElementById('aiInput');
+            
+            aiInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    if (e.shiftKey) {
+                        // Shift+回车 = 换行，不阻止默认行为
+                        return;
+                    } else {
+                        // 回车 = 记账
+                        e.preventDefault();
+                        aiRecord();
+                    }
+                }
+            });
+        }
+
+        // 页面切换
+        function showPage(pageName) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById(`page-${pageName}`).classList.add('active');
+            
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.querySelector(`.nav-item[data-page="${pageName}"]`)?.classList.add('active');
+            
+            if (pageName === 'stats') {
+                setTimeout(updateChart, 100);
+            }
+        }
+
+        // 设置记录类型
+        function setRecordType(type, btn) {
+            currentRecordType = type;
+            document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        }
+
+        // AI记账
+        async function aiRecord() {
+            const input = document.getElementById('aiInput').value.trim();
+            if (!input) return showToast('请输入描述');
+
+            if (!settings.apiKey) {
+                showToast('请先设置API Key');
+                showPage('me');
+                return;
+            }
+
+            const btn = document.getElementById('aiRecordBtn');
+            const originalText = document.getElementById('aiBtnText').innerHTML;
+            document.getElementById('aiBtnText').innerHTML = '<span class="loader inline-block mr-2"></span>解析中...';
+            btn.disabled = true;
+
+            try {
+                const parsed = await parseWithAI(input);
+                
+                parsed.forEach(item => {
+                    const record = {
+                        id: Date.now() + Math.random(),
+                        desc: item.desc,
+                        amount: parseFloat(item.amount),
+                        category: item.category || 'other',
+                        type: item.type || currentRecordType,
+                        date: new Date().toISOString()
+                    };
+                    records.unshift(record);
+                });
+
+                localStorage.setItem('drifter_records', JSON.stringify(records));
+                document.getElementById('aiInput').value = '';
+                updateUI();
+                showToast(`成功录入 ${parsed.length} 条`);
+                
+                // 返回首页
+                setTimeout(() => showPage('home'), 500);
+            } catch (err) {
+                showToast('解析失败: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                document.getElementById('aiBtnText').innerHTML = originalText;
+            }
+        }
+
+        // AI解析
+        async function parseWithAI(text) {
+            const endpoints = {
+                siliconflow: 'https://api.siliconflow.cn/v1/chat/completions',
+                deepseek: 'https://api.deepseek.com/v1/chat/completions',
+                zhipu: 'https://open.bigmodel.cn/api/paas/v4/chat/completions'
+            };
+
+            const models = {
+                siliconflow: 'deepseek-ai/DeepSeek-V3',
+                deepseek: 'deepseek-chat',
+                zhipu: 'glm-4-flash'
+            };
+
+            const prompt = `解析以下记账内容，提取每条记录的描述、金额、分类和类型（收入/支出）。
+            
+可用分类：food(餐饮美食), transport(交通出行), shopping(购物消费), entertainment(休闲娱乐), housing(居住物业), medical(医疗健康), education(学习教育), fruit(水果零食), other(其他支出), salary(工资收入), bonus(奖金补贴), investment(投资理财), other_income(其他收入)
+
+输入内容：${text}
+
+请严格返回JSON数组格式，不要包含任何其他文字：
+[{"desc":"描述","amount":数字,"category":"分类代码","type":"expense或income"}]`;
+
+            const res = await fetch(endpoints[settings.apiProvider], {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${settings.apiKey}`
+                },
+                body: JSON.stringify({
+                    model: models[settings.apiProvider],
+                    messages: [
+                        {role: 'system', content: '你是智能记账助手，精准识别消费/收入记录，只返回JSON格式'},
+                        {role: 'user', content: prompt}
+                    ],
+                    temperature: 0.1
+                })
+            });
+
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            
+            const data = await res.json();
+            const content = data.choices[0].message.content;
+            const match = content.match(/\[[\s\S]*?\]/);
+            if (!match) throw new Error('格式错误');
+            
+            return JSON.parse(match[0]);
+        }
+
+        // 手动添加
+        function manualAdd() {
+            const desc = document.getElementById('manualDesc').value.trim();
+            const amount = parseFloat(document.getElementById('manualAmount').value);
+            const category = document.getElementById('manualCategory').value;
+            const type = document.getElementById('manualType').value;
+
+            if (!desc || !amount) return showToast('请填写完整信息');
+
+            records.unshift({
+                id: Date.now(),
+                desc,
+                amount,
+                category,
+                type,
+                date: new Date().toISOString()
+            });
+
+            localStorage.setItem('drifter_records', JSON.stringify(records));
+            
+            document.getElementById('manualDesc').value = '';
+            document.getElementById('manualAmount').value = '';
+            updateUI();
+            showToast('记录已保存');
+        }
+
+        // 删除记录
+        function deleteRecord(id) {
+            records = records.filter(r => r.id !== id);
+            localStorage.setItem('drifter_records', JSON.stringify(records));
+            updateUI();
+            showToast('已删除');
+        }
+
+        // 更新UI
+        function updateUI() {
+            const now = new Date();
+            const currentMonth = now.getMonth() + 1;
+            document.getElementById('currentMonth').textContent = `${currentMonth.toString().padStart(2,'0')}月`;
+
+            // 计算本月统计
+            const monthRecords = records.filter(r => {
+                const d = new Date(r.date);
+                return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+            });
+
+            const expense = monthRecords.filter(r => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+            const income = monthRecords.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
+            const balance = income - expense;
+
+            document.getElementById('monthExpense').textContent = `¥${expense.toFixed(2)}`;
+            document.getElementById('monthIncome').textContent = `¥${income.toFixed(2)}`;
+            document.getElementById('monthBalance').textContent = `${balance >= 0 ? '+' : ''}¥${balance.toFixed(2)}`;
+            document.getElementById('monthBalance').className = `text-lg font-mono ${balance >= 0 ? 'amount-income' : 'amount-expense'}`;
+
+            // 预算进度
+            const remain = settings.monthBudget - expense;
+            const percent = Math.min((expense / settings.monthBudget) * 100, 100);
+            document.getElementById('budgetRemain').textContent = remain >= 0 ? `¥${remain.toFixed(0)}` : `超支¥${Math.abs(remain).toFixed(0)}`;
+            document.getElementById('budgetBar').style.width = `${percent}%`;
+            document.getElementById('budgetBar').className = `h-2 rounded-full transition-all ${percent > 80 ? 'bg-red-500' : 'bg-gradient-to-r from-cyan-400 to-pink-500'}`;
+
+            // 更新折叠账单
+            updateFoldedBills();
+            // 更新全部账单
+            updateAllBills();
+            // 更新排行
+            updateRank();
+        }
+
+        // 折叠账单（按分类合并）
+        function updateFoldedBills() {
+            const container = document.getElementById('foldedBills');
+            const monthRecords = getMonthRecords();
+            
+            // 按分类分组
+            const groups = {};
+            monthRecords.filter(r => r.type === 'expense').forEach(r => {
+                if (!groups[r.category]) {
+                    groups[r.category] = { records: [], total: 0 };
+                }
+                groups[r.category].records.push(r);
+                groups[r.category].total += r.amount;
+            });
+
+            // 按金额排序
+            const sortedCats = Object.keys(groups).sort((a, b) => groups[b].total - groups[a].total);
+
+            if (sortedCats.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-4">暂无支出记录</div>';
+                return;
+            }
+
+            container.innerHTML = sortedCats.map(cat => {
+                const group = groups[cat];
+                const catInfo = categories[cat] || categories.other;
+                const isOpen = group.records.length <= 2; // 少于3条默认展开
+
+                return `
+                    <div class="border-b border-gray-800 last:border-0">
+                        <div class="fold-header flex justify-between items-center p-3 rounded-lg" onclick="toggleFold('${cat}')">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full flex items-center justify-center" style="background: ${catInfo.color}20; color: ${catInfo.color}">
+                                    <i class="fas ${catInfo.icon}"></i>
+                                </div>
+                                <div>
+                                    <div class="font-medium">${catInfo.name}</div>
+                                    <div class="text-xs text-gray-500">${group.records.length}笔记录</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold" style="color: ${catInfo.color}">-¥${group.total.toFixed(2)}</span>
+                                <i class="fas fa-chevron-down fold-arrow text-gray-500" id="arrow-${cat}"></i>
+                            </div>
+                        </div>
+                        <div class="fold-content ${isOpen ? 'open' : ''}" id="fold-${cat}">
+                            <div class="pl-14 pr-4 pb-3 space-y-2">
+                                ${group.records.map(r => `
+                                    <div class="flex justify-between items-center py-2 border-b border-gray-800/50 last:border-0">
+                                        <div>
+                                            <div class="text-sm">${r.desc}</div>
+                                            <div class="text-xs text-gray-500">${new Date(r.date).toLocaleDateString()}</div>
+                                        </div>
+                                        <div class="flex items-center gap-3">
+                                            <span class="font-mono" style="color: ${catInfo.color}">-¥${r.amount.toFixed(2)}</span>
+                                            <button onclick="deleteRecord(${r.id})" class="text-gray-600 hover:text-red-400"><i class="fas fa-trash-alt text-xs"></i></button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleFold(cat) {
+            const content = document.getElementById(`fold-${cat}`);
+            const arrow = document.getElementById(`arrow-${cat}`);
+            content.classList.toggle('open');
+            arrow.classList.toggle('open');
+        }
+
+        // 全部账单
+        function updateAllBills() {
+            const container = document.getElementById('allBills');
+            if (records.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-8">暂无记录</div>';
+                return;
+            }
+
+            container.innerHTML = records.map(r => {
+                const catInfo = categories[r.category] || categories.other;
+                const isExpense = r.type === 'expense';
+                
+                return `
+                    <div class="cyber-card p-4 flex justify-between items-center">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-full flex items-center justify-center" style="background: ${catInfo.color}20; color: ${catInfo.color}">
+                                <i class="fas ${catInfo.icon}"></i>
+                            </div>
+                            <div>
+                                <div class="font-medium">${r.desc}</div>
+                                <div class="text-xs text-gray-500">${catInfo.name} · ${new Date(r.date).toLocaleDateString()}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="font-bold font-mono ${isExpense ? 'text-pink-400' : 'text-green-400'}">
+                                ${isExpense ? '-' : '+'}¥${r.amount.toFixed(2)}
+                            </span>
+                            <button onclick="deleteRecord(${r.id})" class="text-gray-600 hover:text-red-400 p-2">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 分类排行
+        function updateRank() {
+            const container = document.getElementById('rankList');
+            const monthRecords = getMonthRecords().filter(r => r.type === 'expense');
+            
+            const groups = {};
+            monthRecords.forEach(r => {
+                groups[r.category] = (groups[r.category] || 0) + r.amount;
+            });
+
+            const sorted = Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 5);
+            const max = sorted[0]?.[1] || 1;
+
+            container.innerHTML = sorted.map(([cat, amount], i) => {
+                const catInfo = categories[cat] || categories.other;
+                const percent = (amount / max) * 100;
+                
+                return `
+                    <div class="flex items-center gap-3">
+                        <div class="w-6 text-center text-gray-500 font-mono">${i + 1}</div>
+                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs" style="background: ${catInfo.color}20; color: ${catInfo.color}">
+                            <i class="fas ${catInfo.icon}"></i>
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex justify-between mb-1">
+                                <span class="text-sm">${catInfo.name}</span>
+                                <span class="text-sm font-mono" style="color: ${catInfo.color}">¥${amount.toFixed(0)}</span>
+                            </div>
+                            <div class="h-2 bg-gray-800 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all" style="width: ${percent}%; background: ${catInfo.color}"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('') || '<div class="text-center text-gray-500">暂无数据</div>';
+        }
+
+        // 获取本月记录
+        function getMonthRecords() {
+            const now = new Date();
+            return records.filter(r => {
+                const d = new Date(r.date);
+                return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+            });
+        }
+
+        // 图表
+        function initChart() {
+            const ctx = document.getElementById('expenseChart');
+            if (!ctx) return;
+            
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        backgroundColor: [],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#fff',
+                                font: { size: 11 },
+                                padding: 15,
+                                usePointStyle: true
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChart() {
+            if (!chartInstance) return;
+            
+            const monthRecords = getMonthRecords().filter(r => r.type === 'expense');
+            const groups = {};
+            monthRecords.forEach(r => {
+                groups[r.category] = (groups[r.category] || 0) + r.amount;
+            });
+
+            const sorted = Object.entries(groups).sort((a, b) => b[1] - a[1]);
+            
+            chartInstance.data.labels = sorted.map(([cat]) => categories[cat]?.name || cat);
+            chartInstance.data.datasets[0].data = sorted.map(([, amount]) => amount);
+            chartInstance.data.datasets[0].backgroundColor = sorted.map(([cat]) => categories[cat]?.color || '#888');
+            
+            chartInstance.update();
+        }
+
+        // 筛选账单
+        function filterBills(type) {
+            // 更新按钮状态
+            event.target.parentElement.querySelectorAll('button').forEach(btn => {
+                btn.classList.remove('bg-cyan-500/20', 'bg-pink-500/20', 'bg-green-500/20');
+                btn.classList.add('bg-gray-800');
+            });
+            
+            const colors = { all: 'bg-cyan-500/20', expense: 'bg-pink-500/20', income: 'bg-green-500/20' };
+            event.target.classList.remove('bg-gray-800');
+            event.target.classList.add(colors[type]);
+
+            // 筛选显示
+            const allRecords = [...records];
+            let filtered = allRecords;
+            if (type === 'expense') filtered = allRecords.filter(r => r.type === 'expense');
+            if (type === 'income') filtered = allRecords.filter(r => r.type === 'income');
+
+            const container = document.getElementById('allBills');
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="text-center text-gray-500 py-8">暂无记录</div>';
+                return;
+            }
+
+            container.innerHTML = filtered.map(r => {
+                const catInfo = categories[r.category] || categories.other;
+                const isExpense = r.type === 'expense';
+                
+                return `
+                    <div class="cyber-card p-4 flex justify-between items-center">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-full flex items-center justify-center" style="background: ${catInfo.color}20; color: ${catInfo.color}">
+                                <i class="fas ${catInfo.icon}"></i>
+                            </div>
+                            <div>
+                                <div class="font-medium">${r.desc}</div>
+                                <div class="text-xs text-gray-500">${catInfo.name} · ${new Date(r.date).toLocaleDateString()}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="font-bold font-mono ${isExpense ? 'text-pink-400' : 'text-green-400'}">
+                                ${isExpense ? '-' : '+'}¥${r.amount.toFixed(2)}
+                            </span>
+                            <button onclick="deleteRecord(${r.id})" class="text-gray-600 hover:text-red-400 p-2">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 设置相关
+        function toggleSettings() {
+            showPage('me');
+        }
+
+        function loadSettings() {
+            document.getElementById('apiProvider').value = settings.apiProvider;
+            document.getElementById('apiKey').value = settings.apiKey;
+            document.getElementById('monthBudget').value = settings.monthBudget;
+        }
+
+        function saveSettings() {
+            settings = {
+                apiProvider: document.getElementById('apiProvider').value,
+                apiKey: document.getElementById('apiKey').value.trim(),
+                monthBudget: parseFloat(document.getElementById('monthBudget').value) || 2000
+            };
+            localStorage.setItem('drifter_settings', JSON.stringify(settings));
+            showToast('设置已保存');
+            updateUI();
+        }
+
+        function updateHint() {
+            const hints = {
+                siliconflow: 'siliconflow.cn 免费2000万Token',
+                deepseek: 'platform.deepseek.com 新用户500万Token',
+                zhipu: 'open.bigmodel.cn GLM-4-Flash免费'
+            };
+            document.getElementById('apiHint').textContent = hints[document.getElementById('apiProvider').value];
+        }
+
+        // 导出数据
+        function exportData() {
+            if (records.length === 0) return showToast('暂无数据');
+            
+            const dataStr = JSON.stringify(records, null, 2);
+            const blob = new Blob([dataStr], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `drifter_backup_${new Date().toISOString().slice(0,10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('数据已导出');
+        }
+
+        // 清空数据
+        function clearAll() {
+            if (confirm('确定清空所有数据？此操作不可恢复')) {
+                records = [];
+                localStorage.setItem('drifter_records', '[]');
+                updateUI();
+                showToast('已清空所有数据');
+            }
+        }
+
+        // 刷新
+        function refreshData() {
+            updateUI();
+            showToast('数据已刷新');
+        }
+
+        // Toast提示
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.style.opacity = '1';
+            toast.style.pointerEvents = 'auto';
+            
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.pointerEvents = 'none';
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
